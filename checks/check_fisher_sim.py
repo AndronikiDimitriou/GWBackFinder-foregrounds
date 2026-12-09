@@ -126,7 +126,7 @@ for lg in GRID:
     t0 = time.time()
     params = M.fiducial(logGmu=lg)
     th = jnp.array(M.theta(params))
-    F_old = fisher.fisher_matrix(M, params, f_obs, n_k)
+    F_old = fisher.fisher_matrix(M, params, f_obs, n_k, method="approx")
     F_new = fisher_sim(th)
     mu_ex = np.asarray(mean_fn(th))
     mu_old = np.asarray(fisher._prediction(fo, th, M))

@@ -61,7 +61,7 @@ def sig0(C):
 print("== 1. d ln Omega / d logGmu: jacrev vs central differences ==")
 for lg in LOGGMU + [-10.0]:
     th = jnp.array(M.theta(M.fiducial(logGmu=lg)))
-    F = fisher.fisher_matrix(M, M.fiducial(logGmu=lg), f_obs, n_k)
+    F = fisher.fisher_matrix(M, M.fiducial(logGmu=lg), f_obs, n_k, method="approx")
     out = [f"logGmu={lg:6.2f}  sigma(jacrev)={sig0(np.linalg.inv(F)):.5f}"]
     fid = np.asarray(fisher._prediction(f, th, M))
     jac = np.asarray(jax.jacrev(lambda v: fisher._prediction(f, v, M))(th)) / fid[:, :, None]
@@ -89,7 +89,7 @@ for sim_name, gen in (("shared U_S (as is)", _orig_gen), ("independent signal", 
         S = np.array([np.asarray(score(th, jnp.stack([jnp.asarray(r["data"][c]) for c in ("D_AA", "D_EE", "D_TT")])))
                       for r in res])
         J = np.cov(S.T)
-        H = fisher.fisher_matrix(M, params, f_obs, n_k)
+        H = fisher.fisher_matrix(M, params, f_obs, n_k, method="approx")
         Hi = np.linalg.inv(H)
         Hp = np.linalg.inv(H + P)
         s_f, s_s = sig0(Hi), sig0(Hi @ J @ Hi)
