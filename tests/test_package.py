@@ -15,6 +15,7 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 
 from gwbf_foregrounds import data, fisher, models, spectra, stats  # noqa: E402
+from gwbf_foregrounds.physics import lisa  # noqa: E402
 
 REF = np.load(Path(__file__).parent / "data" / "reference_original_code.npz")
 FID_SIGN = {"full": 0, "gbexb": 1, "nofg": 0}   # the reference used +1 sigma for gbexb
@@ -122,9 +123,31 @@ def test_crossing():
 def test_fisher_matches_saved_results(name, key):
     m = models.get_model(name)
     for lg, ref in zip(REF[key + "_logGmu"], REF[key + "_precision"]):
-        F = fisher.fisher_matrix(m, m.fiducial(logGmu=lg))
+        F = fisher.fisher_matrix(m, m.fiducial(logGmu=lg), method="approx")
         prec = stats.sigma_to_precision(fisher.sigma_logGmu(F), lg)[0]
         assert prec == pytest.approx(ref, rel=1e-8)
+
+
+def test_exact_fisher_close_to_approx_at_low_gmu_and_larger_at_high_gmu():
+    m = models.FULL
+    s = {lg: [fisher.sigma_logGmu(fisher.fisher_matrix(m, m.fiducial(logGmu=lg), method=k))
+              for k in ("exact", "approx")] for lg in (-13.5, -10.0)}
+    assert s[-13.5][0] == pytest.approx(s[-13.5][1], rel=0.02)
+    assert s[-10.0][0] > 1.1 * s[-10.0][1]
+
+
+def test_exact_moments_match_simulated_data():
+    """Mean of the simulator's coarse data = exact mean of likelihood.py (within MC error)."""
+    from gwbf_foregrounds import likelihood
+
+    m = models.FULL
+    p = m.fiducial(logGmu=-11.0)
+    mu, C = likelihood.make_moments(m)(np.array(m.theta(p)))
+    _, _, res = lisa.generate_lisa_mock_data_matrix([p] * 8, key=3, special_arg_dict=m.special_arg_dict)
+    D = np.stack([np.stack([np.asarray(r["data"][c]) for c in ("D_AA", "D_EE", "D_TT")]) for r in res])
+    sd = np.sqrt(np.stack([np.asarray(C)[:, c, c] for c in range(3)]))
+    z = (D.mean(0) - np.asarray(mu)) / (sd / np.sqrt(len(D)))
+    assert abs(np.mean(z)) < 0.1 and 0.9 < np.std(z) < 1.1
 
 
 # ------------------------------------------------------------ posterior ---- #

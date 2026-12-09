@@ -39,7 +39,8 @@ def cmd_fisher(args):
     from . import fisher
 
     grid = fisher.np.arange(args.logGmu_min, args.logGmu_max + 1e-9, args.step)
-    fisher.run_fisher(args.model, grid, output_dir=args.output_dir, with_priors=args.with_priors)
+    fisher.run_fisher(args.model, grid, output_dir=args.output_dir, with_priors=args.with_priors,
+                      method=args.method)
 
 
 def cmd_mcmc(args):
@@ -51,7 +52,7 @@ def cmd_mcmc(args):
     if not args.dataset:
         ds.save(_out(args, f"dataset_{tag}.npz"))
     mcmc.run_mcmc(ds, output_file=_out(args, f"mcmc_{tag}.npz"), start_logGmu=args.start_logGmu,
-                  max_steps=args.max_steps, seed=args.seed)
+                  max_steps=args.max_steps, seed=args.seed, likelihood=args.likelihood)
 
 
 def cmd_simulate(args):
@@ -150,6 +151,9 @@ def main(argv=None):
         if name == "fisher":
             sp.add_argument("--with-priors", action="store_true",
                             help="add the Gaussian foreground priors to the Fisher matrix")
+            sp.add_argument("--method", choices=("exact", "approx"), default="exact",
+                            help="exact: Fisher of the simulator's data (default); "
+                                 "approx: channels independent (paper's first version)")
         sp.set_defaults(func=func)
 
     sp = sub.add_parser("mcmc", help="emcee run, full model only")
@@ -158,6 +162,8 @@ def main(argv=None):
     sp.add_argument("--seed", type=int, default=42)
     sp.add_argument("--start-logGmu", type=float, default=-19.0)
     sp.add_argument("--max-steps", type=int, default=1_000_000)
+    sp.add_argument("--likelihood", choices=("exact", "approx"), default="exact",
+                    help="exact: matches the simulator (default); approx: the paper's likelihood")
     sp.set_defaults(func=cmd_mcmc)
 
     sp = sub.add_parser("simulate", help="simulate and save one mock dataset")
