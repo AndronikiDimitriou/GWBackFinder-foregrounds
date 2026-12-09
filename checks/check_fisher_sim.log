@@ -1,0 +1,6 @@
+N=150 datasets per point, seed=2026, grid=[-14.0, -12.0, -11.0, -10.0]
+logGmu= -14.0 | sigma old=0.1145 new=0.1134 MC(exact L)=0.1226 | MCMC-L: bias=-0.0534 sig=0.1257 | prec% old=108.0 new=106.9 MCMC-L=119.6 | priors: old=103.6 new=102.6 MCMC-L=110.6 | J/F=0.93 mu z_rms=1.00 mu old/exact max dev=0.029 (375s)
+logGmu= -12.0 | sigma old=0.0297 new=0.0312 MC(exact L)=0.0332 | MCMC-L: bias=-0.0127 sig=0.0341 | prec% old=26.9 new=28.2 MCMC-L=30.9 | priors: old=24.5 new=25.6 MCMC-L=26.2 | J/F=1.02 mu z_rms=1.00 mu old/exact max dev=0.029 (374s)
+logGmu= -11.0 | sigma old=0.0149 new=0.0165 MC(exact L)=0.0171 | MCMC-L: bias=-0.0061 sig=0.0177 | prec% old=13.5 new=14.9 MCMC-L=16.0 | priors: old=11.4 new=12.4 MCMC-L=12.2 | J/F=1.06 mu z_rms=1.00 mu old/exact max dev=0.029 (371s)
+logGmu= -10.0 | sigma old=0.0092 new=0.0109 MC(exact L)=0.0108 | MCMC-L: bias=-0.0036 sig=0.0114 | prec% old=8.3 new=9.8 MCMC-L=10.3 | priors: old=6.0 new=6.8 MCMC-L=6.5 | J/F=1.04 mu z_rms=1.00 mu old/exact max dev=0.029 (373s)
+saved checks/check_fisher_sim.npz

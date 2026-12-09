@@ -1,7 +1,11 @@
 """MCMC (emcee) for the full 7-parameter model, as in ``mcmc_paper2.py``.
 
-Likelihood per channel (AA, EE, TT), weighted by n_k and N_c:
-    1/3 Gaussian in (D - Omega)/Omega  +  2/3 log-normal in ln(Omega/D).
+Two likelihoods (``likelihood=``):
+  * "exact" (default for ``run_mcmc``): Gaussian with the simulator's exact mean and covariance
+    per bin (``likelihood.py``); unbiased on simulated data.
+  * "approx" (the paper's): per channel (AA, EE, TT), weighted by n_k and N_c,
+    1/3 Gaussian in (D - Omega)/Omega  +  2/3 log-normal in ln(Omega/D); model at the bin
+    frequency, channels independent. Biased by about -0.35 sigma in log10 G mu on the simulator.
 Prior: ``FULL.prior`` (uniform on logGmu, A_p, A_acc; Gaussian on the foregrounds).
 """
 import numpy as np
@@ -48,11 +52,27 @@ def log_posterior(theta, f_obs, D_AA, D_EE, D_TT, n_k):
     return lp + ll if np.isfinite(ll) else -np.inf
 
 
-def make_vectorized_log_posterior(f_obs, D_AA, D_EE, D_TT, n_k):
-    """Same posterior as ``log_posterior``, compiled with JAX and evaluated for many walkers
-    at once: theta of shape (n_walkers, 7) -> (n_walkers,). ~100x faster."""
+def make_vectorized_log_posterior(f_obs, D_AA, D_EE, D_TT, n_k, likelihood="approx"):
+    """Posterior compiled with JAX and evaluated for many walkers at once:
+    theta of shape (n_walkers, 7) -> (n_walkers,).
+    likelihood="approx": same as ``log_posterior`` (~100x faster); "exact": ``likelihood.py``."""
     import jax
     import jax.numpy as jnp
+
+    if likelihood == "exact":
+        from .likelihood import make_log_likelihood
+        batched = jax.jit(jax.vmap(make_log_likelihood(MODEL, D_AA, D_EE, D_TT)))
+
+        def logpost_exact(thetas):
+            thetas = np.atleast_2d(thetas)
+            lp = np.array([log_prior(t) for t in thetas])
+            ll = np.asarray(batched(jnp.asarray(thetas)))
+            out = np.where(np.isfinite(lp), lp + ll, -np.inf)
+            return np.where(np.isfinite(out), out, -np.inf)
+
+        return logpost_exact
+    if likelihood != "approx":
+        raise ValueError("likelihood must be 'exact' or 'approx'")
 
     from .physics import lisa
     from .spectra import total_signal
@@ -96,6 +116,7 @@ def run_mcmc(
     discard_tau_mult=5,
     seed=0,
     progress=True,
+    likelihood="exact",
 ):
     """Run emcee on a full-model ``Dataset`` until the autocorrelation time has settled.
 
@@ -103,6 +124,7 @@ def run_mcmc(
     (deliberately far away, to test recovery). Stops when
     ``steps > min_tau_multiple * tau`` and tau changed < 5% since the last check;
     then discards ``discard_tau_mult * max(tau)`` steps as burn-in.
+    likelihood: "exact" (default, matches the simulator) or "approx" (the paper's).
     Returns (samples, logp, tau, burnin) and saves them to ``output_file`` if given.
     """
     import emcee
@@ -123,7 +145,7 @@ def run_mcmc(
     rng = np.random.default_rng(seed)
     pos = center + np.asarray(init_scale) * rng.standard_normal((nwalkers, ndim))
 
-    logpost = make_vectorized_log_posterior(*args)
+    logpost = make_vectorized_log_posterior(*args, likelihood=likelihood)
     sampler = emcee.EnsembleSampler(nwalkers, ndim, logpost, vectorize=True)
     old_tau = np.full(ndim, np.inf)
     for _ in sampler.sample(pos, iterations=max_steps, progress=progress):
@@ -145,7 +167,7 @@ def run_mcmc(
     if output_file:
         np.savez(output_file, samples=samples, logp=logp, tau=tau, burnin=burnin,
                  param_names=np.array(MODEL.param_names), true_params=truth,
-                 mcmc_start_logGmu=start_logGmu)
+                 mcmc_start_logGmu=start_logGmu, likelihood=likelihood)
     return samples, logp, tau, burnin
 
 

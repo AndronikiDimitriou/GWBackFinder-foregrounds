@@ -73,13 +73,32 @@ log A_ExB ~ N(−12.38, 0.344), log A_ExWB ~ N(−11.0554, 0.17), log A_EMRI ~ N
 
 Precision on Gμ: 100 · (10^hi − 10^lo) / 10^inj for the 95% HDI [lo, hi] of log10 Gμ.
 
+## Likelihood and Fisher
+
+The simulator draws one signal realisation shared by AA, EE and TT and averages the fine
+frequencies in log bins with weights 1/Ω_noise. `likelihood.py` writes the exact mean and 3×3
+covariance of every bin; checked against simulations (Monte Carlo in [`checks/`](checks/)).
+
+| | `exact` (default) | `approx` (first version) |
+|---|---|---|
+| Fisher (`fisher.py`, `method=`) | exact mean and covariance | channels independent, model at the bin frequency |
+| MCMC (`mcmc.py`, `likelihood=`) | Gaussian with exact moments, unbiased | 1/3 Gaussian + 2/3 log-normal |
+| Difference | — | same for Gμ ≤ 1e-13; above, Fisher 10–25% too optimistic, MCMC biased by ≈ −0.35σ in log Gμ and too narrow |
+
+Fisher + priors (precision %, `results/fisher_priors_95_intervals.npz`):
+
+| Gμ | 1e-15 | 1e-14 | 1e-13 | 1e-12 | 1e-11 | 1e-10 |
+|---|---|---|---|---|---|---|
+| exact | 183.5 | 97.4 | 56.3 | 26.0 | 12.5 | 6.8 |
+| approx | 206.1 | 103.6 | 55.4 | 24.5 | 11.4 | 6.0 |
+
 ## Command line
 
 ```bash
 gwbf-fg reconstruct --model full --logGmu -13 --show-noise    # reconstruction plot
 gwbf-fg scan --model full                                      # SBI precision vs Gμ (hours)
-gwbf-fg fisher --model full --with-priors                      # Fisher precision vs Gμ
-gwbf-fg mcmc --logGmu -12                                      # emcee, full model
+gwbf-fg fisher --model full --with-priors                      # Fisher precision vs Gμ (--method approx: first version)
+gwbf-fg mcmc --logGmu -12                                      # emcee, full model (--likelihood approx: paper's)
 gwbf-fg train --model full                                     # simulate + train (see notebook 04)
 gwbf-fg fetch                                                  # download the trained networks
 ```
@@ -88,7 +107,7 @@ gwbf-fg fetch                                                  # download the tr
 
 `physics/` (LISA noise and response, string spectra, foregrounds, mock data; unchanged from the
 analysis code except import paths) · `models` · `data` · `spectra` · `posterior` · `reconstruct` ·
-`scan` · `fisher` · `mcmc` · `train` · `summary` · `plotting`.
+`scan` · `likelihood` · `fisher` · `mcmc` · `train` · `summary` · `plotting`.
 
 Tests (`pytest`) compare the package with reference values produced by the original analysis code.
 
